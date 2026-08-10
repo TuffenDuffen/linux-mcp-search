@@ -5,6 +5,11 @@
 
 In total, the token count of all of manpagecontents is 190993110 tokens at 4 Aug, sitting just below the free trial
 
+Chunking is also needed to deliver the right part of the manpage, we won't save any tokens if we always load the entire page. 
+
+### How to chunk
+Since the manpages are all dense and highly structured, the regular approach of fitting as many words as possible into 512 tokens won't work. Since paragraphs are so short, the chunks will be misaligned and include irrelevant information
+
 ## Not all manpages are relevant
 All manpages in section 3, ending in .3*.en.html, document libraries and are basically irrelevant to the AI, at least for a test. This is about 2/3 of all of debian's manpages. 
 
