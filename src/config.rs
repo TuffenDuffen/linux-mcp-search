@@ -28,9 +28,9 @@ pub fn fake_config() -> Config {
     }
 }
 
-pub fn pick_embedder(name: String) -> anyhow::Result<impl Embedder> {
+pub fn pick_embedder(name: String) -> anyhow::Result<Embedder> {
     match name.as_str() {
-        "FakeEmbedder" => Ok(FakeEmbedder { normalizing: true }),
+        "FakeEmbedder" => Ok(Embedder::FakeEmbedder(FakeEmbedder { normalizing: true })),
         _ => Err(anyhow!("No recognized embedder!")),
     }
 }

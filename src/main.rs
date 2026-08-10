@@ -19,7 +19,7 @@ mod config;
 mod embedders;
 
 struct Runtime {
-    embedder: Box<dyn Embedder>,
+    embedder: Embedder,
     pool: Pool<Postgres>,
 }
 
@@ -46,7 +46,7 @@ impl Runtime {
             .fetch_one(&pool)
             .await;
         let runtime = Runtime {
-            embedder: Box::new(pick_embedder(config.embedder)?),
+            embedder: pick_embedder(config.embedder)?,
             pool,
         };
         match has_vectors {
@@ -82,10 +82,11 @@ impl Service {
         &self,
         Parameters(SearchParams { query }): Parameters<SearchParams>,
     ) -> Result<CallToolResult, ErrorData> {
+        self.runtime.embedder.ordering_op();
         let rows = match sqlx::query(
             "SELECT content FROM linuxmcpsearch ORDER BY embedding <#> $1 LIMIT 5",
         )
-        .bind(self.runtime.embedder.embed(query.as_str()))
+        .bind(self.runtime.embedder.embed(query.as_str()).await)
         .fetch_all(&self.runtime.pool)
         .await
         {
@@ -134,7 +135,7 @@ async fn init_table<I: IntoIterator<Item = String>>(
     for text in docs.into_iter() {
         sqlx::query("INSERT INTO linuxmcpsearch ( content, embedding ) VALUES ( $1, $2 )")
             .bind(&text)
-            .bind(runtime.embedder.embed(&text))
+            .bind(runtime.embedder.embed(&text).await)
             .execute(&runtime.pool)
             .await
             .expect("Can't insert value!");
