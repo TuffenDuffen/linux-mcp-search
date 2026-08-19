@@ -7,12 +7,17 @@ pub enum Embedder {
 impl Embedder {
     pub async fn embed(&self, query: &str) -> Vector {
         match self {
-            Embedder::FakeEmbedder(fake_embedder) => fake_embedder.embed(query),
+            Embedder::FakeEmbedder(embedder) => embedder.embed(query),
         }
     }
     pub fn ordering_op(&self) -> String {
         match self {
-            Embedder::FakeEmbedder(fake_embedder) => fake_embedder.ordering_op(),
+            Embedder::FakeEmbedder(embedder) => embedder.ordering_op(),
+        }
+    }
+    pub fn vector_op(&self) -> String {
+        match self {
+            Embedder::FakeEmbedder(embedder) => embedder.vector_op(),
         }
     }
 }
@@ -40,6 +45,12 @@ impl FakeEmbedder {
         match self.normalizing {
             true => String::from("<#>"),
             false => String::from("<=>"),
+        }
+    }
+    fn vector_op(&self) -> String {
+        match self.normalizing {
+            true => String::from("vector_ip_ops"),
+            false => String::from("vector_cosine_ops"),
         }
     }
 }

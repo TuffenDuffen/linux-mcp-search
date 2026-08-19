@@ -51,7 +51,7 @@ impl Runtime {
         };
         match has_vectors {
             Ok(_) => (),
-            Err(_) => init_table(&runtime, fake::vec![String; 1000])
+            Err(_) => init_table(&runtime, fake::vec![String; 1000000])
                 .await
                 .expect("Can't initialize embeddings table!"),
         };
@@ -82,22 +82,30 @@ impl Service {
         &self,
         Parameters(SearchParams { query }): Parameters<SearchParams>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.runtime.embedder.ordering_op();
-        let rows = match sqlx::query(
-            "SELECT content FROM linuxmcpsearch ORDER BY embedding <#> $1 LIMIT 5",
-        )
-        .bind(self.runtime.embedder.embed(query.as_str()).await)
-        .fetch_all(&self.runtime.pool)
-        .await
-        {
-            Ok(rows) => rows,
-            Err(e) => {
-                return Ok(CallToolResult::error(vec![ContentBlock::text(format!(
-                    "Search failed, database query error: {e}"
-                ))]));
-            }
-        };
+        let rows =
+            match sqlx::QueryBuilder::new("SELECT content FROM linuxmcpsearch ORDER BY embedding")
+                .push(self.runtime.embedder.ordering_op())
+                .push_bind(self.runtime.embedder.embed(&query).await)
+                .push(" LIMIT 5")
+                .build()
+                .persistent(true)
+                .fetch_all(&self.runtime.pool)
+                .await
+            {
+                Ok(rows) => rows,
+                Err(e) => {
+                    return Ok(CallToolResult::error(vec![ContentBlock::text(format!(
+                        "Search failed, database query error: {e}"
+                    ))]));
+                }
+            };
         let mut contents = Vec::with_capacity(rows.len());
+        // println!(
+        //     "{:#?}",
+        //     rows.iter()
+        //         .map(|r| r.get::<String, &str>("QUERY PLAN"))
+        //         .collect::<Vec<String>>()
+        // );
         for row in rows {
             match row.try_get::<String, &str>("content") {
                 Ok(content) => contents.push(ContentBlock::text(content)),
@@ -140,6 +148,13 @@ async fn init_table<I: IntoIterator<Item = String>>(
             .await
             .expect("Can't insert value!");
     }
+
+    sqlx::QueryBuilder::new("CREATE INDEX ON linuxmcpsearch USING hnsw (embedding ")
+        .push(runtime.embedder.vector_op() + ")")
+        .build()
+        .execute(&runtime.pool)
+        .await
+        .expect("Can't build index!");
     println!("time to build table: {} ms", start.elapsed().as_millis());
     Ok(())
 }
